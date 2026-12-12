@@ -28,7 +28,7 @@ function _notifyListeners() {
 if (typeof FIREBASE_CONFIG !== "undefined" &&
     FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL) {
     try {
-        firebase.initializeApp(FIREBASE_CONFIG);
+        if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
         var db = firebase.database();
         pointsRef = db.ref("points");
         useFirebase = true;
@@ -60,7 +60,9 @@ if (useFirebase) {
                 try { localStorage.setItem("atyrau-map-points-backup", JSON.stringify(mapPoints)); } catch (e) {}
             } else {
                 // Firebase empty — try restore from backup
-                var backup = localStorage.getItem("atyrau-map-points-backup");
+                // Восстановление разрешено правилами только сотрудникам с входом
+                var canWrite = !!(firebase.auth && firebase.auth().currentUser);
+                var backup = canWrite ? localStorage.getItem("atyrau-map-points-backup") : null;
                 if (backup) {
                     try {
                         var restored = JSON.parse(backup);
@@ -153,7 +155,10 @@ function _notifySuggestionsListeners() {
 
 if (useFirebase) {
     suggestionsRef = db.ref("suggestions");
-    suggestionsRef.on("value", function (snapshot) {
+    // Заявки читают только сотрудники с входом (правила базы). Гражданин может
+    // только отправить новую заявку, поэтому подписываемся после входа в Firebase.
+    var _suggestionsSubscribed = false;
+    var _onSuggestions = function (snapshot) {
         var data = snapshot.val();
         mapSuggestions = [];
         if (data) {
@@ -162,6 +167,22 @@ if (useFirebase) {
             });
         }
         _notifySuggestionsListeners();
+    };
+    var _onSuggestionsError = function (err) {
+        _suggestionsSubscribed = false;
+        console.warn("[data] Нет доступа к заявкам:", err && err.message);
+    };
+    var _watchUser = typeof onFirebaseUser === "function" ? onFirebaseUser : function (cb) { cb({}); };
+    _watchUser(function (user) {
+        if (user && !_suggestionsSubscribed) {
+            _suggestionsSubscribed = true;
+            suggestionsRef.on("value", _onSuggestions, _onSuggestionsError);
+        } else if (!user && _suggestionsSubscribed) {
+            suggestionsRef.off("value", _onSuggestions);
+            _suggestionsSubscribed = false;
+            mapSuggestions = [];
+            _notifySuggestionsListeners();
+        }
     });
 } else {
     var SUGGESTIONS_KEY = "atyrau-map-suggestions";
@@ -205,11 +226,13 @@ function deleteSuggestion(id) {
     }
 }
 
-/** Get next suggestion id */
+/**
+ * Id новой заявки. Гражданин не видит чужие заявки, поэтому max+1 дал бы
+ * занятый id, а правила разрешают только создание новой записи.
+ * Берём время в мс плюс случайный хвост.
+ */
 function getNextSuggestionId() {
-    var max = 0;
-    mapSuggestions.forEach(function (s) {
-        if (s.id > max) max = s.id;
-    });
-    return max + 1;
+    var id = Date.now() * 1000 + Math.floor(Math.random() * 1000);
+    var taken = mapSuggestions.some(function (s) { return s.id === id; });
+    return taken ? id + 1 : id;
 }

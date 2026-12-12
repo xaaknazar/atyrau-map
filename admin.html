@@ -38,18 +38,22 @@
             <a href="/" class="back">← На карту</a>
         </div>
     </div>
+    <script src="js/firebase-auth.js?v=1"></script>
     <script>
-        var PASSWORD = "prokuratura2025";
+        // Пароль проверяет сервер (/api/login); правка точек — роли admin и staff
         function go() {
             var v = document.getElementById("pwd").value;
-            if (v === PASSWORD) {
-                sessionStorage.setItem("atyrau-admin-enter", "yes");
-                window.location.href = "/";
-            } else {
-                document.getElementById("err").textContent = "Неверный пароль";
-                document.getElementById("pwd").value = "";
-                document.getElementById("pwd").focus();
-            }
+            if (!v) return;
+            serverLogin(v).then(function (res) {
+                if (res.ok && (res.role === "admin" || res.role === "staff")) {
+                    sessionStorage.setItem("atyrau-admin-enter", "yes");
+                    window.location.href = "/";
+                } else {
+                    document.getElementById("err").textContent = "Неверный пароль";
+                    document.getElementById("pwd").value = "";
+                    document.getElementById("pwd").focus();
+                }
+            });
         }
         document.getElementById("submit").addEventListener("click", go);
         document.getElementById("pwd").addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });

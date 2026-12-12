@@ -47,10 +47,29 @@ CRIMES_API_URL        = <URL вашего Apps Script для ЕРДР>
 5. Я обновлю `api/data.js`, чтобы читал через Sheets API от имени сервисного аккаунта.
 После этого прямой доступ к таблицам из браузера/по ссылке невозможен — только через вход.
 
-## Шаг 5 — Правила Firebase Realtime Database
-Firebase Console → Realtime Database → Rules. Не оставлять `".read": true, ".write": true`.
-Минимум — ограничить запись и чувствительные узлы. Идеально — вынести чтение/запись
-чувствительных данных за серверные функции (как с таблицами) либо включить Firebase Auth.
+## Шаг 5 — Правила Firebase Realtime Database (вход по ролям)
+Вход теперь только через сервер (`/api/login`), паролей в браузере нет. После входа
+`/api/firebase-token` выдаёт Firebase custom token с ролью (`admin` / `staff` / `police` /
+`akimat`), а `database.rules.json` пускает к узлам только по этой роли:
+
+| Узел | Читает | Пишет |
+|---|---|---|
+| `points` | все | admin, staff |
+| `suggestions` | admin, staff, police, akimat | admin, staff, akimat; гражданин — только новую заявку |
+| `avFamilyMeasures` | admin, staff, police | admin, staff, police |
+| `regCheckAI` | admin, staff, police | admin, staff, police |
+
+Порядок включения (именно так, иначе вход сломается):
+1. Vercel → Environment Variables: `SESSION_SECRET`, `APP_PASSWORD_ADMIN`, `APP_PASSWORD_STAFF`,
+   `APP_PASSWORD_POLICE`, `APP_PASSWORD_AKIMAT` (новые пароли, не старые из репозитория) и
+   `FIREBASE_SERVICE_ACCOUNT_JSON` — JSON-ключ из Firebase Console → Project settings →
+   Service accounts → Generate new private key.
+2. Firebase Console → Authentication → Get started (провайдеры включать не нужно).
+3. Смержить код и дождаться деплоя. Проверить вход каждой роли.
+4. Firebase Console → Realtime Database → Rules → вставить `database.rules.json` → Publish.
+5. Проверить: гражданин отправляет заявку, акимат её видит и отвечает, админ двигает точку.
+
+Если что-то пошло не так — в консоли вернуть прежние правила (история есть во вкладке Rules).
 
 ## Шаг 6 — Включить защиту
 Когда Шаги 2–3 выполнены и проверены: выставить `AUTH_ENFORCE=1` и сделать Redeploy.

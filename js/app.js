@@ -39,9 +39,7 @@
     }
 
     // ── Config ──────────────────────────────────────────────
-    var ADMIN_PASSWORD = "Qalaprok2025";
-    var STAFF_PASSWORD = "Qalaprok2025";
-    var AKIMAT_PASSWORD = "aa123";
+    // Пароли проверяет только сервер (/api/login), в браузере их нет.
 
     var CATEGORIES = {
         "crime":       { color: "#e74c3c", badgeKey: "badge_crime" },
@@ -3752,17 +3750,15 @@
 
     // Staff logout → clear auth + reload
     document.getElementById("staff-logout-btn").addEventListener("click", function () {
-        localStorage.removeItem("atyrau-auth-role");
         isStaff = false;
         if (isAdmin) exitAdmin();
-        window.location.href = "/";
+        appLogout().then(function () { window.location.href = "/"; });
     });
 
     // Akimat logout → clear auth + reload
     document.getElementById("akimat-logout-btn").addEventListener("click", function () {
-        localStorage.removeItem("atyrau-auth-role");
         isAkimat = false;
-        window.location.href = "/";
+        appLogout().then(function () { window.location.href = "/"; });
     });
 
     // ═══════════════════════════════════════════════════════
@@ -3807,13 +3803,20 @@
 
     function tryLogin() {
         var pwd = document.getElementById("admin-password").value;
-        if (pwd === ADMIN_PASSWORD) {
-            isAdmin = true;
-            closeLoginModal();
-            enterAdmin();
-        } else {
-            loginError.classList.remove("hidden");
-        }
+        if (!pwd) return;
+        // Сервер проверяет пароль и ставит сессию; правка точек разрешена
+        // правилами базы ролям admin и staff.
+        serverLogin(pwd).then(function (res) {
+            if (!res.ok || (res.role !== "admin" && res.role !== "staff")) {
+                loginError.classList.remove("hidden");
+                return;
+            }
+            return fbSignIn().then(function () {
+                isAdmin = true;
+                closeLoginModal();
+                enterAdmin();
+            });
+        });
     }
 
     function enterAdmin() {
@@ -4230,8 +4233,9 @@
             title_kz: s.description.substring(0, 60),
             address_ru: s.description.substring(0, 60),
             address_kz: s.description.substring(0, 60),
-            description_ru: s.description + "\n\n" + t("suggest_from") + " " + s.name + " (" + s.contact + ")",
-            description_kz: s.description + "\n\n" + t("suggest_from") + " " + s.name + " (" + s.contact + ")",
+            // Имя и контакт гражданина в точку не пишем: точки видны всем
+            description_ru: s.description,
+            description_kz: s.description,
             photos: suggestionSelectedPhotos.slice()
         };
 

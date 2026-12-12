@@ -544,8 +544,10 @@
 
     <!-- Firebase SDK -->
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-database-compat.js"></script>
     <script src="js/firebase-config.js"></script>
+    <script src="js/firebase-auth.js?v=1"></script>
     <script src="js/i18n.js"></script>
     <script src="js/photos.js"></script>
     <script src="js/data.js"></script>
@@ -554,7 +556,7 @@
     (function () {
         "use strict";
 
-        var ADMIN_PASSWORD = "prokuratura2025";
+        // Пароль проверяет сервер (/api/login); правка точек — роли admin и staff
 
         var CATEGORY_META = {
             "crime":       { color: "#e74c3c", label: "Преступность" },
@@ -581,14 +583,19 @@
         // ── Login ──
         function tryLogin() {
             var pwd = loginPassword.value.trim();
-            if (pwd === ADMIN_PASSWORD) {
-                loginScreen.classList.add("hidden");
-                appEl.classList.remove("hidden");
-                loginError.classList.add("hidden");
-                renderPoints();
-            } else {
-                loginError.classList.remove("hidden");
-            }
+            if (!pwd) return;
+            serverLogin(pwd).then(function (res) {
+                if (!res.ok || (res.role !== "admin" && res.role !== "staff")) {
+                    loginError.classList.remove("hidden");
+                    return;
+                }
+                return fbSignIn().then(function () {
+                    loginScreen.classList.add("hidden");
+                    appEl.classList.remove("hidden");
+                    loginError.classList.add("hidden");
+                    renderPoints();
+                });
+            });
         }
 
         loginBtn.addEventListener("click", tryLogin);

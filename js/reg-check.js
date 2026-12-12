@@ -77,7 +77,11 @@ function _regDB() {
 function REG_loadAI(cb) {
     var db = _regDB();
     if (!db) { REG_dbLoaded = true; if (cb) cb(); return; }
-    db.ref(REG_FB_NODE).once("value").then(function (snap) {
+    // Вердикты читают только сотрудники с входом в Firebase — ждём сверку входа
+    var ready = (typeof fbReady !== "undefined" && fbReady) ? fbReady : Promise.resolve(null);
+    ready.then(function () {
+        return db.ref(REG_FB_NODE).once("value");
+    }).then(function (snap) {
         var val = snap.val() || {};
         Object.keys(val).forEach(function (k) {
             if (val[k] && val[k].verdict) {
