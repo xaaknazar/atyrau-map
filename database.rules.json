@@ -1,0 +1,61 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+
+    "points": {
+      ".read": true,
+      "$id": {
+        ".write": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff')",
+        ".validate": "newData.hasChildren(['id', 'lat', 'lng', 'category'])",
+        "id":       { ".validate": "newData.isNumber()" },
+        "lat":      { ".validate": "newData.isNumber() && newData.val() > 40 && newData.val() < 56" },
+        "lng":      { ".validate": "newData.isNumber() && newData.val() > 45 && newData.val() < 60" },
+        "category": { ".validate": "newData.isString() && newData.val().length <= 40" }
+      }
+    },
+
+    "suggestions": {
+      ".read": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'police' || auth.token.role === 'akimat')",
+      "$id": {
+        ".write": "(auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'akimat')) || (!data.exists() && newData.exists() && newData.child('status').val() === 'pending')",
+        ".validate": "newData.hasChildren(['id', 'lat', 'lng', 'category', 'name', 'contact', 'description', 'status', 'created'])",
+        "id":          { ".validate": "newData.isNumber()" },
+        "lat":         { ".validate": "newData.isNumber() && newData.val() > 40 && newData.val() < 56" },
+        "lng":         { ".validate": "newData.isNumber() && newData.val() > 45 && newData.val() < 60" },
+        "category":    { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "name":        { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "contact":     { ".validate": "newData.isString() && newData.val().length <= 200" },
+        "description": { ".validate": "newData.isString() && newData.val().length <= 5000" },
+        "photo":       { ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 1500000" },
+        "status":      { ".validate": "newData.val() === 'pending' || newData.val() === 'accepted' || newData.val() === 'rejected' || newData.val() === 'resolved'" },
+        "created":     { ".validate": "newData.isString() && newData.val().length <= 40" }
+      }
+    },
+
+    "avFamilyMeasures": {
+      ".read": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'police')",
+      "$id": {
+        ".write": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'police')",
+        "warn":    { ".validate": "newData.isBoolean()" },
+        "protect": { ".validate": "newData.isBoolean()" },
+        "special": { ".validate": "newData.isBoolean()" },
+        "ts":      { ".validate": "newData.isNumber()" },
+        "by":      { ".validate": "newData.isString() && newData.val().length <= 20" },
+        "$other":  { ".validate": false }
+      }
+    },
+
+    "regCheckAI": {
+      ".read": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'police')",
+      "$key": {
+        ".write": "auth != null && (auth.token.role === 'admin' || auth.token.role === 'staff' || auth.token.role === 'police')",
+        ".validate": "newData.hasChildren(['verdict'])",
+        "verdict": { ".validate": "newData.isString() && newData.val().length <= 100" },
+        "comment": { ".validate": "newData.isString() && newData.val().length <= 5000" },
+        "ts":      { ".validate": "newData.isNumber()" },
+        "$other":  { ".validate": false }
+      }
+    }
+  }
+}

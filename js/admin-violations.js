@@ -450,11 +450,22 @@ function avSubscribeMeasures(onChange) {
     _avMeasuresSubscribed = true;
     var db = _avMeasuresDB();
     if (!db) return;
-    db.ref(AV_MEASURES_NODE).on("value", function (snap) {
+    // Отметки читают только сотрудники с входом в Firebase (правила базы),
+    // поэтому подписываемся после входа и переподписываемся при смене входа.
+    var ref = db.ref(AV_MEASURES_NODE);
+    var live = false;
+    function onVal(snap) {
         avFamilyMeasures = snap.val() || {};
         _avMeasuresListeners.forEach(function (fn) { try { fn(); } catch (e) {} });
-    }, function (err) {
+    }
+    function onErr(err) {
+        live = false;
         console.warn("[av-measures] Нет доступа к отметкам:", err && err.message);
+    }
+    var watch = typeof onFirebaseUser === "function" ? onFirebaseUser : function (cb) { cb({}); };
+    watch(function (user) {
+        if (user && !live) { live = true; ref.on("value", onVal, onErr); }
+        else if (!user && live) { ref.off("value", onVal); live = false; }
     });
 }
 

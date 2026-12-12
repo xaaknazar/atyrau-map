@@ -24,8 +24,7 @@
 
     // ── Logout ──
     document.getElementById("akimat-logout").addEventListener("click", function () {
-        localStorage.removeItem("atyrau-auth-role");
-        window.location.href = "/";
+        appLogout().then(function () { window.location.href = "/"; });
     });
 
     // ── Shared helpers (mirroring app.js) ──
